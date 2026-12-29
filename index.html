@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>閃避方塊｜HTML5 小遊戲</title>
+  <style>
+    :root { color-scheme: dark; --bg:#101827; --panel:#172337; --cyan:#57e3dc; --pink:#ff668c; --text:#eef5ff; --muted:#9aabc2; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:radial-gradient(circle at 50% 0%,#203552 0,#101827 55%); }
+    .game { width:min(100%,560px); }
+    header { display:flex; align-items:end; justify-content:space-between; gap:16px; margin-bottom:14px; }
+    h1 { margin:0; font-size:clamp(25px,5vw,34px); letter-spacing:.04em; }
+    .subtitle { color:var(--muted); margin:5px 0 0; font-size:14px; }
+    .stats { display:flex; gap:10px; }
+    .stat { min-width:82px; padding:9px 12px; border:1px solid #2a3b53; border-radius:12px; background:#142136; text-align:center; }
+    .stat small { display:block; color:var(--muted); font-size:11px; }
+    .stat strong { font-size:20px; font-variant-numeric:tabular-nums; }
+    .board-wrap { position:relative; overflow:hidden; border:1px solid #344962; border-radius:18px; box-shadow:0 24px 70px #0008; background:#0b1422; }
+    canvas { display:block; width:100%; height:auto; aspect-ratio: 3 / 4; touch-action:none; }
+    .overlay { position:absolute; inset:0; display:grid; place-items:center; padding:24px; background:#08111dcc; text-align:center; }
+    .overlay.hidden { display:none; }
+    .dialog { max-width:330px; }
+    .dialog h2 { margin:0 0 8px; font-size:28px; }
+    .dialog p { color:#b5c4d8; line-height:1.6; margin:0 0 20px; }
+    button { border:0; border-radius:12px; padding:12px 20px; color:#09202a; background:var(--cyan); font-weight:800; font-size:15px; cursor:pointer; }
+    button:hover { filter:brightness(1.08); transform:translateY(-1px); }
+    .secondary { color:var(--text); background:#2b3d55; }
+    .actions { display:flex; justify-content:center; gap:10px; flex-wrap:wrap; }
+    .help { display:flex; justify-content:space-between; gap:12px; color:var(--muted); font-size:13px; margin:13px 2px 0; }
+    kbd { display:inline-block; padding:2px 7px; border:1px solid #42536b; border-radius:5px; color:#e4edfa; background:#1a2940; font:inherit; }
+    .mobile-controls { display:none; gap:12px; justify-content:center; margin-top:14px; }
+    .mobile-controls button { width:82px; font-size:20px; padding:12px; }
+    @media (max-width:600px) { body { padding:14px; } header { align-items:start; flex-direction:column; } .mobile-controls { display:flex; } .help { flex-direction:column; text-align:center; } }
+  </style>
+</head>
+<body>
+  <main class="game">
+    <header>
+      <div><h1>閃避方塊</h1><p class="subtitle">躲開紅色障礙物，撐得越久分數越高。</p></div>
+      <div class="stats">
+        <div class="stat"><small>分數</small><strong id="score">0</strong></div>
+        <div class="stat"><small>最高紀錄</small><strong id="best">0</strong></div>
+      </div>
+    </header>
+    <section class="board-wrap" aria-label="遊戲區域">
+      <canvas id="game" width="450" height="600"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="dialog">
+          <h2 id="messageTitle">準備好了嗎？</h2>
+          <p id="messageText">控制藍色方塊左右移動，避開所有紅色障礙物。速度會隨時間增加！</p>
+          <div class="actions"><button id="startBtn">開始遊戲</button><button class="secondary" id="pauseBtn" hidden>繼續</button></div>
+        </div>
+      </div>
+    </section>
+    <div class="mobile-controls" aria-label="觸控操作">
+      <button id="leftBtn" aria-label="向左">◀</button><button id="rightBtn" aria-label="向右">▶</button>
+    </div>
+    <div class="help"><span>操作：<kbd>←</kbd> <kbd>→</kbd> 或 <kbd>A</kbd> <kbd>D</kbd></span><span><kbd>空白鍵</kbd> 暫停／繼續</span></div>
+  </main>
+  <script>
+    (() => {
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const scoreEl = document.getElementById('score');
+      const bestEl = document.getElementById('best');
+      const overlay = document.getElementById('overlay');
+      const titleEl = document.getElementById('messageTitle');
+      const textEl = document.getElementById('messageText');
+      const startBtn = document.getElementById('startBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const W = canvas.width, H = canvas.height;
+      const player = { x: W / 2 - 17, y: H - 72, w: 34, h: 34, speed: 310 };
+      let obstacles = [], particles = [], keys = new Set();
+      let score = 0, best = Number(localStorage.getItem('dodge-best') || 0);
+      let running = false, paused = false, gameOver = false;
+      let last = 0, spawnTimer = 0, elapsed = 0, animationId = 0;
+      bestEl.textContent = best;
+
+      function roundedRect(x,y,w,h,r) {
+        ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fill();
+      }
+      function drawBackground() {
+        ctx.fillStyle = '#0b1422'; ctx.fillRect(0,0,W,H);
+        ctx.strokeStyle = '#17283d'; ctx.lineWidth = 1;
+        for (let x=25; x<W; x+=50) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+        for (let y=25; y<H; y+=50) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+        ctx.fillStyle = '#29435b'; ctx.globalAlpha = .45;
+        for (let i=0;i<28;i++) { const x=(i*83)%W, y=(i*137+elapsed*18)%H; ctx.fillRect(x,y,2,2); }
+        ctx.globalAlpha = 1;
+      }
+      function drawPlayer() {
+        ctx.save(); ctx.shadowColor = '#57e3dc'; ctx.shadowBlur = 18;
+        ctx.fillStyle = '#57e3dc'; roundedRect(player.x,player.y,player.w,player.h,9);
+        ctx.shadowBlur = 0; ctx.fillStyle = '#103c4b'; roundedRect(player.x+9,player.y+9,16,16,4);
+        ctx.restore();
+      }
+      function drawObstacles() {
+        for (const o of obstacles) {
+          ctx.save(); ctx.shadowColor = '#ff668c'; ctx.shadowBlur = 13;
+          ctx.fillStyle = '#ff668c'; roundedRect(o.x,o.y,o.w,o.h,7);
+          ctx.restore();
+        }
+      }
+      function drawParticles() {
+        for (const p of particles) { ctx.globalAlpha = Math.max(0,p.life); ctx.fillStyle = p.color; ctx.fillRect(p.x,p.y,3,3); }
+        ctx.globalAlpha = 1;
+      }
+      function render() { drawBackground(); drawObstacles(); drawPlayer(); drawParticles(); }
+      function spawnObstacle() {
+        const w = 25 + Math.random()*42;
+        obstacles.push({ x:Math.random()*(W-w), y:-35, w, h:18+Math.random()*24, speed:175+Math.random()*55+elapsed*5 });
+      }
+      function hit(a,b) {
+        const pad = 5;
+        return a.x+pad < b.x+b.w && a.x+a.w-pad > b.x && a.y+pad < b.y+b.h && a.y+a.h-pad > b.y;
+      }
+      function burst() {
+        for(let i=0;i<24;i++) particles.push({x:player.x+player.w/2,y:player.y+player.h/2,vx:(Math.random()-.5)*240,vy:(Math.random()-.5)*240,life:1,color:i%2?'#57e3dc':'#ff668c'});
+      }
+      function update(dt) {
+        elapsed += dt; score += dt*10;
+        const direction = (keys.has('ArrowRight')||keys.has('d')||keys.has('D')?1:0) - (keys.has('ArrowLeft')||keys.has('a')||keys.has('A')?1:0);
+        player.x = Math.max(0,Math.min(W-player.w,player.x+direction*player.speed*dt));
+        spawnTimer += dt;
+        const interval = Math.max(.34, .95-elapsed*.012);
+        if(spawnTimer>=interval) { spawnTimer=0; spawnObstacle(); }
+        for(const o of obstacles) o.y += o.speed*dt;
+        obstacles = obstacles.filter(o=>o.y<H+50);
+        for(const o of obstacles) if(hit(player,o)) { endGame(); return; }
+        for(const p of particles) { p.x+=p.vx*dt; p.y+=p.vy*dt; p.life-=dt*1.5; }
+        particles = particles.filter(p=>p.life>0);
+        scoreEl.textContent = Math.floor(score);
+      }
+      function loop(timestamp) {
+        if(!running || paused) return;
+        const dt = Math.min((timestamp-last)/1000 || 0, .035); last=timestamp;
+        update(dt); render();
+        if(running) animationId=requestAnimationFrame(loop);
+      }
+      function showOverlay(title, message, buttonText) {
+        titleEl.textContent=title; textEl.textContent=message; startBtn.textContent=buttonText;
+        overlay.classList.remove('hidden');
+      }
+      function startGame() {
+        cancelAnimationFrame(animationId);
+        obstacles=[]; particles=[]; keys.clear(); score=0; elapsed=0; spawnTimer=0;
+        player.x=W/2-player.w/2; running=true; paused=false; gameOver=false;
+        scoreEl.textContent='0'; overlay.classList.add('hidden'); pauseBtn.hidden=false;
+        last=performance.now(); animationId=requestAnimationFrame(loop);
+      }
+      function endGame() {
+        running=false; gameOver=true; burst(); render();
+        const finalScore=Math.floor(score);
+        if(finalScore>best) { best=finalScore; localStorage.setItem('dodge-best',String(best)); bestEl.textContent=best; }
+        pauseBtn.hidden=true;
+        showOverlay('遊戲結束！',`你的分數是 ${finalScore} 分，再挑戰一次吧！`,'重新開始');
+      }
+      function togglePause() {
+        if(!running && !paused) return;
+        paused=!paused;
+        if(paused) { cancelAnimationFrame(animationId); showOverlay('已暫停','休息一下，準備好再繼續。','繼續'); pauseBtn.hidden=false; }
+        else { overlay.classList.add('hidden'); last=performance.now(); animationId=requestAnimationFrame(loop); }
+      }
+      startBtn.addEventListener('click',()=>{ if(paused) togglePause(); else startGame(); });
+      pauseBtn.addEventListener('click',togglePause);
+      window.addEventListener('keydown',e=>{
+        if(['ArrowLeft','ArrowRight',' ','a','A','d','D'].includes(e.key)) e.preventDefault();
+        keys.add(e.key);
+        if(e.key===' ' && !e.repeat) togglePause();
+      });
+      window.addEventListener('keyup',e=>keys.delete(e.key));
+      window.addEventListener('blur',()=>{ if(running && !paused) togglePause(); });
+      function bindHold(id,key) {
+        const btn=document.getElementById(id);
+        const down=e=>{e.preventDefault();keys.add(key);};
+        const up=e=>{e.preventDefault();keys.delete(key);};
+        btn.addEventListener('pointerdown',down); btn.addEventListener('pointerup',up);
+        btn.addEventListener('pointerleave',up); btn.addEventListener('pointercancel',up);
+      }
+      bindHold('leftBtn','ArrowLeft'); bindHold('rightBtn','ArrowRight');
+      canvas.addEventListener('pointermove',e=>{
+        if(!running || paused || e.buttons===0) return;
+        const rect=canvas.getBoundingClientRect();
+        player.x=Math.max(0,Math.min(W-player.w,(e.clientX-rect.left)*W/rect.width-player.w/2));
+      });
+      render();
+    })();
+  </script>
+</body>
+</html>
