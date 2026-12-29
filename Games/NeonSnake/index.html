@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080d19">
+<title>Neon Snake｜霓虹貪食蛇</title>
+<style>
+:root{color-scheme:dark;--bg:#080d19;--panel:#111a2c;--line:#263653;--cyan:#65f3d0;--pink:#ff6b9a;--text:#edf5ff;--muted:#91a2bd}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#172c43 0,transparent 55%),var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:24px}
+.app{width:min(94vw,620px)}header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}.eyebrow{color:var(--cyan);font-size:.75rem;font-weight:800;letter-spacing:.2em}h1{font-size:clamp(2rem,7vw,3rem);line-height:1.1;margin:4px 0}.sub{color:var(--muted);margin:0;font-size:.9rem}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}.stat,.board-wrap{background:linear-gradient(145deg,#14223a,#0e1728);border:1px solid var(--line);border-radius:18px}.stat{padding:12px 16px}.stat small{display:block;color:var(--muted);font-size:.75rem}.stat strong{font-size:1.5rem;font-variant-numeric:tabular-nums}
+.board-wrap{padding:12px;position:relative;overflow:hidden}canvas{width:100%;display:block;border-radius:10px;background:#080f1d;touch-action:none}.overlay{position:absolute;inset:12px;display:grid;place-items:center;background:#07101dcc;border-radius:10px;text-align:center;padding:24px}.overlay.hidden{display:none}.overlay h2{font-size:1.8rem;margin:0 0 8px}.overlay p{color:var(--muted);margin:0 0 18px}.btn{border:0;border-radius:12px;padding:12px 22px;background:var(--cyan);color:#06131a;font-weight:900;font-size:1rem;cursor:pointer}.btn.secondary{background:#24344e;color:var(--text)}.actions{display:flex;gap:10px;margin-top:12px}.actions .btn{flex:1}.hint{text-align:center;color:var(--muted);font-size:.82rem;margin:14px 0 8px}.pad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,44px);justify-content:center;gap:6px;margin-top:12px}.pad button{border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font-size:1.2rem;touch-action:manipulation}.pad .up{grid-column:2}.pad .left{grid-column:1;grid-row:2}.pad .down{grid-column:2;grid-row:2}.pad .right{grid-column:3;grid-row:2}
+@media(min-width:650px){.pad{display:none}}@media(max-width:420px){body{padding:16px}.board-wrap{padding:8px}.overlay{inset:8px}}
+</style>
+</head>
+<body>
+<main class="app">
+<header><div><div class="eyebrow">ARCADE / 002</div><h1>NEON SNAKE</h1><p class="sub">吃下能量點，別撞到自己。速度會越來越快。</p></div><div aria-hidden="true" style="font-size:2.5rem">🐍</div></header>
+<section class="stats"><div class="stat"><small>目前分數</small><strong id="score">0</strong></div><div class="stat"><small>最高紀錄</small><strong id="best">0</strong></div></section>
+<div class="board-wrap">
+<canvas id="game" width="600" height="600" aria-label="貪食蛇遊戲區"></canvas>
+<div class="overlay" id="overlay"><div><h2 id="overlayTitle">準備好了嗎？</h2><p id="overlayText">使用方向鍵或 WASD 移動<br>手機可使用下方方向按鈕</p><button class="btn" id="start">開始遊戲</button></div></div>
+</div>
+<div class="actions"><button class="btn secondary" id="pause">暫停</button><button class="btn secondary" id="restart">重新開始</button></div>
+<p class="hint">方向鍵 / WASD 控制・空白鍵暫停・手機支援觸控</p>
+<div class="pad" aria-label="觸控方向控制"><button class="up" data-dir="up">▲</button><button class="left" data-dir="left">◀</button><button class="down" data-dir="down">▼</button><button class="right" data-dir="right">▶</button></div>
+</main>
+<script>
+(() => {
+ const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),N=20,CELL=30;
+ const scoreEl=document.getElementById('score'),bestEl=document.getElementById('best'),overlay=document.getElementById('overlay');
+ const titleEl=document.getElementById('overlayTitle'),textEl=document.getElementById('overlayText'),startBtn=document.getElementById('start');
+ let snake,dir,nextDir,food,score,best=Number(localStorage.getItem('neonSnakeBest')||0),state='ready',timer=0,last=0;
+ bestEl.textContent=best;
+ function reset(){snake=[{x:9,y:10},{x:8,y:10},{x:7,y:10}];dir={x:1,y:0};nextDir={x:1,y:0};score=0;scoreEl.textContent=0;placeFood();draw()}
+ function placeFood(){do{food={x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N)}}while(snake.some(p=>p.x===food.x&&p.y===food.y))}
+ function setDirection(d){if(d.x!==-dir.x||d.y!==-dir.y)nextDir=d}
+ function start(){if(state==='running')return; if(state==='ready'||state==='over')reset();state='running';overlay.classList.add('hidden');last=performance.now();requestAnimationFrame(loop)}
+ function pause(){if(state==='running'){state='paused';titleEl.textContent='已暫停';textEl.textContent='休息一下，準備好再繼續。';startBtn.textContent='繼續遊戲';overlay.classList.remove('hidden')}else if(state==='paused'){state='running';overlay.classList.add('hidden');last=performance.now();requestAnimationFrame(loop)}}
+ function end(){state='over';titleEl.textContent='遊戲結束';textEl.textContent='本次得分 '+score+' 分，再挑戰一次吧！';startBtn.textContent='再玩一次';overlay.classList.remove('hidden')}
+ function step(){dir=nextDir;const head={x:snake[0].x+dir.x,y:snake[0].y+dir.y};const eating=head.x===food.x&&head.y===food.y;const body=eating?snake:snake.slice(0,-1);if(head.x<0||head.x>=N||head.y<0||head.y>=N||body.some(p=>p.x===head.x&&p.y===head.y)){end();return}snake.unshift(head);if(eating){score+=10;scoreEl.textContent=score;if(score>best){best=score;bestEl.textContent=best;localStorage.setItem('neonSnakeBest',best)}placeFood()}else snake.pop()}
+ function draw(){ctx.clearRect(0,0,600,600);ctx.fillStyle='#080f1d';ctx.fillRect(0,0,600,600);ctx.strokeStyle='rgba(104,145,190,.09)';ctx.lineWidth=1;for(let i=0;i<=N;i++){ctx.beginPath();ctx.moveTo(i*CELL,0);ctx.lineTo(i*CELL,600);ctx.stroke();ctx.beginPath();ctx.moveTo(0,i*CELL);ctx.lineTo(600,i*CELL);ctx.stroke()}
+ ctx.shadowBlur=18;ctx.shadowColor='#ff6b9a';ctx.fillStyle='#ff6b9a';ctx.beginPath();ctx.arc(food.x*CELL+15,food.y*CELL+15,9,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+ snake.forEach((p,i)=>{const inset=3;ctx.fillStyle=i===0?'#a2ffe8':'#35cdb0';ctx.shadowBlur=i===0?18:7;ctx.shadowColor='#65f3d0';ctx.beginPath();ctx.roundRect(p.x*CELL+inset,p.y*CELL+inset,CELL-inset*2,CELL-inset*2,8);ctx.fill()});ctx.shadowBlur=0}
+ function loop(now){if(state!=='running')return;const speed=Math.max(65,145-score*.45);if(now-last>=speed){step();last=now}draw();if(state==='running')requestAnimationFrame(loop)}
+ startBtn.addEventListener('click',start);document.getElementById('pause').addEventListener('click',pause);document.getElementById('restart').addEventListener('click',()=>{reset();state='ready';titleEl.textContent='準備好了嗎？';textEl.innerHTML='使用方向鍵或 WASD 移動<br>手機可使用下方方向按鈕';startBtn.textContent='開始遊戲';overlay.classList.remove('hidden')});
+ const dirs={ArrowUp:{x:0,y:-1},w:{x:0,y:-1},ArrowDown:{x:0,y:1},s:{x:0,y:1},ArrowLeft:{x:-1,y:0},a:{x:-1,y:0},ArrowRight:{x:1,y:0},d:{x:1,y:0}};
+ window.addEventListener('keydown',e=>{if(dirs[e.key]){e.preventDefault();setDirection(dirs[e.key]);if(state==='ready')start()}else if(e.code==='Space'){e.preventDefault();pause()}});
+ document.querySelectorAll('.pad button').forEach(b=>b.addEventListener('click',()=>{const d=b.dataset.dir;setDirection(({up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}})[d]);if(state==='ready')start()}));
+ let touchStart=null;canvas.addEventListener('touchstart',e=>{const t=e.changedTouches[0];touchStart={x:t.clientX,y:t.clientY}},{passive:true});canvas.addEventListener('touchend',e=>{if(!touchStart)return;const t=e.changedTouches[0],dx=t.clientX-touchStart.x,dy=t.clientY-touchStart.y;if(Math.max(Math.abs(dx),Math.abs(dy))>20){setDirection(Math.abs(dx)>Math.abs(dy)?{x:Math.sign(dx),y:0}:{x:0,y:Math.sign(dy)});if(state==='ready')start()}touchStart=null},{passive:true});
+ reset();
+})();
+</script>
+</body>
+</html>
