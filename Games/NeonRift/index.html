@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#080b18">
+<title>Neon Rift｜霓虹裂隙</title>
+<style>
+:root{color-scheme:dark;--bg:#080b18;--panel:#11182c;--cyan:#65f4e2;--pink:#ff5ca8;--gold:#ffd166}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:#eff6ff;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none}
+body{display:grid;place-items:center;background:radial-gradient(ellipse at 50% 0%,#18234a 0%,#080b18 65%)}
+#app{position:relative;width:min(100vw,1200px);height:min(100vh,760px);min-height:420px;overflow:hidden;background:#090e20;border:1px solid #263252;box-shadow:0 24px 90px #0009}
+canvas{display:block;width:100%;height:100%;cursor:crosshair}
+.hud{position:absolute;inset:0 0 auto;display:flex;align-items:flex-start;justify-content:space-between;padding:16px 18px;pointer-events:none;gap:10px}
+.brand{font-weight:900;letter-spacing:.12em;color:var(--cyan);font-size:13px;text-shadow:0 0 18px #65f4e288}
+.stats{display:flex;gap:9px;flex-wrap:wrap;justify-content:flex-end}.stat{background:#0b1224d9;border:1px solid #344363;border-radius:11px;padding:7px 11px;min-width:72px;text-align:center;backdrop-filter:blur(8px)}
+.stat small{display:block;color:#8da1c3;font-size:9px;letter-spacing:.12em}.stat b{font-size:16px;font-variant-numeric:tabular-nums}
+#healthWrap{position:absolute;top:68px;left:18px;width:180px;pointer-events:none}#healthWrap small{color:#9bacc9;font-size:10px;letter-spacing:.12em}#healthTrack{height:7px;background:#29334b;border-radius:9px;margin-top:5px;overflow:hidden}#health{height:100%;width:100%;background:linear-gradient(90deg,#ff5c8a,#ff9d79);box-shadow:0 0 12px #ff5c8a}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#070b18b8;backdrop-filter:blur(7px);padding:20px}
+.panel{width:min(440px,100%);padding:30px;border:1px solid #3a4a70;border-radius:22px;background:linear-gradient(145deg,#182441f2,#0c1326f5);box-shadow:0 22px 80px #0009;text-align:center}
+.kicker{font-size:11px;letter-spacing:.24em;color:var(--cyan);font-weight:800}.panel h1{font-size:clamp(32px,7vw,52px);line-height:1;margin:13px 0 10px;letter-spacing:-.06em}.panel p{color:#a9b8d2;line-height:1.7;font-size:14px;margin:0 0 22px}
+button{font:inherit;cursor:pointer;border:0}.primary{width:100%;padding:13px 18px;border-radius:12px;background:linear-gradient(100deg,#65f4e2,#71bfff);color:#07101c;font-weight:900;letter-spacing:.08em;box-shadow:0 8px 28px #65f4e233}.primary:active{transform:scale(.98)}
+.hint{font-size:11px;color:#8192b0;margin-top:15px;line-height:1.8}
+.hidden{display:none!important}
+#toast{position:absolute;top:100px;left:50%;transform:translateX(-50%);padding:8px 15px;border-radius:99px;background:#17233e;border:1px solid #65f4e2;color:var(--cyan);font-size:12px;font-weight:800;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+#dashBtn{position:absolute;right:18px;bottom:18px;border:1px solid #53678e;background:#111b33cc;color:#dceaff;border-radius:50%;width:62px;height:62px;font-size:11px;font-weight:900;display:none;touch-action:none}
+@media(max-width:650px){#app{height:100dvh;min-height:0;border:0}.hud{padding:10px}.brand{font-size:10px}.stat{min-width:55px;padding:5px 7px}.stat b{font-size:13px}#healthWrap{top:58px;left:10px}.panel{padding:24px 20px}#dashBtn{display:block}}
+</style>
+</head>
+<body><div id="app">
+<canvas id="game" aria-label="Neon Rift 遊戲畫面"></canvas>
+<div class="hud"><div class="brand">✦ NEON RIFT</div><div class="stats">
+<div class="stat"><small>SCORE</small><b id="score">0</b></div><div class="stat"><small>WAVE</small><b id="wave">1</b></div><div class="stat"><small>TIME</small><b id="time">00:00</b></div>
+</div></div>
+<div id="healthWrap"><small>INTEGRITY <span id="hpText">100</span>%</small><div id="healthTrack"><div id="health"></div></div></div>
+<div id="toast"></div><button id="dashBtn" aria-label="衝刺">DASH</button>
+<div class="overlay" id="menu"><div class="panel"><div class="kicker">SURVIVE THE RIFT</div><h1>NEON<br><span style="color:#65f4e2">RIFT</span></h1><p>裂隙失控了。移動、瞄準、射擊，在無盡敵潮中活下來。</p><button class="primary" id="start">開始作戰</button><div class="hint">WASD / 方向鍵：移動　滑鼠：瞄準與射擊<br>空白鍵：衝刺（冷卻 3 秒）　手機：左側移動、右側射擊</div></div></div>
+<div class="overlay hidden" id="end"><div class="panel"><div class="kicker">RUN COMPLETE</div><h1 id="endTitle">SYSTEM<br><span style="color:#ff5ca8">DOWN</span></h1><p id="endText">裂隙吞噬了你的能量。</p><button class="primary" id="restart">再次挑戰</button><div class="hint">提示：衝刺時短暫無敵，善用空檔穿越敵群。</div></div></div>
+</div>
+<script>
+(()=>{
+const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d'),app=document.querySelector('#app');
+const $=id=>document.getElementById(id);
+let W=900,H=600,dpr=1,player,enemies=[],bullets=[],particles=[],orbs=[],keys={},pointer={x:450,y:300,down:false},running=false,last=0,elapsed=0,score=0,wave=1,spawnClock=0,shotClock=0,dashClock=0,invuln=0,joy=null,fireTouch=false;
+const rand=(a,b)=>a+Math.random()*(b-a),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function resize(){const r=app.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);if(player){player.x=clamp(player.x,20,W-20);player.y=clamp(player.y,20,H-20)}}
+addEventListener('resize',resize);resize();
+function reset(){player={x:W/2,y:H/2,r:12,hp:100,speed:245,angle:0,dash:0};enemies=[];bullets=[];particles=[];orbs=[];elapsed=0;score=0;wave=1;spawnClock=.5;shotClock=0;dashClock=0;invuln=0;updateHud()}
+function updateHud(){$('score').textContent=score.toLocaleString();$('wave').textContent=wave;$('time').textContent=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(Math.floor(elapsed%60)).padStart(2,'0');$('hpText').textContent=Math.ceil(player?.hp||0);$('health').style.width=(player?.hp||0)+'%'}
+function toast(t){$('toast').textContent=t;$('toast').style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').style.opacity=0,1000)}
+function burst(x,y,color,n=10){for(let i=0;i<n;i++){const a=rand(0,Math.PI*2),s=rand(45,220);particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(.2,.65),max:.65,color,r:rand(1.5,3.5)})}}
+function spawn(){const side=Math.floor(rand(0,4));let x=side===0?rand(0,W):side===1?W+20:side===2?rand(0,W):-20,y=side===0?-20:side===1?rand(0,H):side===2?H+20:rand(0,H);const t=Math.random(),big=t<Math.min(.12+(wave-1)*.018,.3);enemies.push({x,y,r:big?18:rand(9,13),hp:big?4:1,max:big?4:1,speed:big?rand(48,65):rand(72,105)+wave*2,damage:big?22:12,color:big?'#ff5ca8':'#ff9b70',type:big?'brute':'drone',phase:rand(0,7)})}
+function shoot(){if(shotClock>0)return;const target=pointer;let a=Math.atan2(target.y-player.y,target.x-player.x);if(!pointer.down){let nearest=null,dd=Infinity;for(const e of enemies){const d=dist(player,e);if(d<dd){dd=d;nearest=e}}if(nearest&&dd<430)a=Math.atan2(nearest.y-player.y,nearest.x-player.x);else return}player.angle=a;const speed=590;bullets.push({x:player.x+Math.cos(a)*17,y:player.y+Math.sin(a)*17,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,r:4,life:.9,damage:1});shotClock=.17}
+function dash(){if(dashClock>0||!running)return;let dx=(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0),dy=(keys.s||keys.ArrowDown?1:0)-(keys.w||keys.ArrowUp?1:0);if(joy){dx=joy.dx;dy=joy.dy}if(!dx&&!dy){dx=Math.cos(player.angle);dy=Math.sin(player.angle)}const m=Math.hypot(dx,dy)||1;player.dash=.2;player.vdx=dx/m*850;player.vdy=dy/m*850;dashClock=3;invuln=.28;burst(player.x,player.y,'#65f4e2',14);toast('PHASE DASH')}
+function finish(){running=false;$('endTitle').innerHTML=player.hp<=0?'SYSTEM<br><span style="color:#ff5ca8">DOWN</span>':'RIFT<br><span style="color:#65f4e2">SEALED</span>';$('endText').textContent='分數 '+score.toLocaleString()+'　·　抵抗 '+Math.floor(elapsed)+' 秒　·　抵達 WAVE '+wave;$('end').classList.remove('hidden')}
+function update(dt){elapsed+=dt;wave=1+Math.floor(elapsed/22);spawnClock-=dt;shotClock-=dt;dashClock-=dt;invuln-=dt;if(spawnClock<=0){spawn();spawnClock=Math.max(.22,1.05-wave*.075)}
+let dx=(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0),dy=(keys.s||keys.ArrowDown?1:0)-(keys.w||keys.ArrowUp?1:0);if(joy){dx=joy.dx;dy=joy.dy}const m=Math.hypot(dx,dy);if(m){dx/=m;dy/=m}if(player.dash>0){player.x+=player.vdx*dt;player.y+=player.vdy*dt;player.dash-=dt}else{player.x+=dx*player.speed*dt;player.y+=dy*player.speed*dt}player.x=clamp(player.x,14,W-14);player.y=clamp(player.y,14,H-14);
+if(pointer.down||fireTouch)shoot();if(shotClock<=0&&!pointer.down&&!fireTouch)shoot();
+for(let i=enemies.length-1;i>=0;i--){const e=enemies[i],a=Math.atan2(player.y-e.y,player.x-e.x),d=dist(e,player);e.x+=Math.cos(a)*e.speed*dt;e.y+=Math.sin(a)*e.speed*dt;e.phase+=dt*4;if(d<e.r+player.r&&invuln<=0&&player.dash<=0){player.hp-=e.damage*dt;player.x+=Math.cos(a)*65*dt;player.y+=Math.sin(a)*65*dt}if(e.hp<=0){burst(e.x,e.y,e.color,e.type==='brute'?18:9);score+=e.type==='brute'?50:10;if(Math.random()<.18)orbs.push({x:e.x,y:e.y,r:6});enemies.splice(i,1)}}
+for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;let hit=false;for(const e of enemies){if(dist(b,e)<b.r+e.r){e.hp-=b.damage;burst(b.x,b.y,'#65f4e2',3);hit=true;break}}if(hit||b.life<=0||b.x<0||b.x>W||b.y<0||b.y>H)bullets.splice(i,1)}
+for(let i=orbs.length-1;i>=0;i--){const o=orbs[i];if(dist(o,player)<o.r+player.r+5){player.hp=Math.min(100,player.hp+12);score+=5;burst(o.x,o.y,'#65f4e2',8);orbs.splice(i,1)}}
+for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;p.life-=dt;if(p.life<=0)particles.splice(i,1)}
+if(player.hp<=0){player.hp=0;updateHud();finish()}if(Math.floor(elapsed)%22===0&&Math.floor(elapsed)>0&&Math.floor(elapsed)!==Math.floor(elapsed-dt)){toast('WAVE '+wave+' — 敵潮增強')}updateHud()}
+function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#090e20';ctx.fillRect(0,0,W,H);const grid=42,ox=(elapsed*8)%grid;ctx.strokeStyle='#17223a';ctx.lineWidth=1;ctx.beginPath();for(let x=-ox;x<W;x+=grid){ctx.moveTo(x,0);ctx.lineTo(x,H)}for(let y=-ox;y<H;y+=grid){ctx.moveTo(0,y);ctx.lineTo(W,y)}ctx.stroke();
+for(let i=0;i<50;i++){const x=(i*137.5)%W,y=(i*83.7)%H;ctx.fillStyle='#536b91';ctx.globalAlpha=.18+.15*Math.sin(elapsed+i);ctx.fillRect(x,y,1.5,1.5)}ctx.globalAlpha=1;
+for(const o of orbs){ctx.shadowBlur=18;ctx.shadowColor='#65f4e2';ctx.fillStyle='#65f4e2';ctx.beginPath();ctx.arc(o.x,o.y,o.r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0}
+for(const b of bullets){ctx.shadowBlur=14;ctx.shadowColor='#65f4e2';ctx.fillStyle='#c8fff8';ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0}
+for(const e of enemies){ctx.save();ctx.translate(e.x,e.y);ctx.rotate(e.phase*.2);ctx.shadowBlur=18;ctx.shadowColor=e.color;ctx.strokeStyle=e.color;ctx.fillStyle=e.type==='brute'?'#542341':'#402b35';ctx.lineWidth=2;ctx.beginPath();if(e.type==='brute'){ctx.rect(-e.r,-e.r,e.r*2,e.r*2)}else{ctx.moveTo(0,-e.r);ctx.lineTo(e.r,e.r);ctx.lineTo(-e.r,e.r);ctx.closePath()}ctx.fill();ctx.stroke();ctx.shadowBlur=0;if(e.hp<e.max){ctx.fillStyle='#28334c';ctx.fillRect(-e.r,-e.r-7,e.r*2,3);ctx.fillStyle=e.color;ctx.fillRect(-e.r,-e.r-7,e.r*2*e.hp/e.max,3)}ctx.restore()}
+for(const p of particles){ctx.globalAlpha=clamp(p.life/p.max,0,1);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;
+if(player){ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.angle);ctx.shadowBlur=player.dash>0?28:20;ctx.shadowColor=player.dash>0?'#fff':'#65f4e2';ctx.fillStyle=invuln>0?'#fff':'#65f4e2';ctx.beginPath();ctx.moveTo(17,0);ctx.lineTo(-10,-10);ctx.lineTo(-6,0);ctx.lineTo(-10,10);ctx.closePath();ctx.fill();ctx.shadowBlur=0;ctx.restore();if(invuln>0){ctx.strokeStyle='#d8fff9aa';ctx.lineWidth=2;ctx.beginPath();ctx.arc(player.x,player.y,21+Math.sin(elapsed*30)*2,0,Math.PI*2);ctx.stroke()}}
+if(!running){ctx.fillStyle='#fff';}
+}
+function loop(t){if(!running)return;const dt=Math.min((t-last)/1000||0,.033);last=t;update(dt);draw();if(running)requestAnimationFrame(loop)}
+function start(){reset();$('menu').classList.add('hidden');$('end').classList.add('hidden');running=true;last=performance.now();requestAnimationFrame(loop)}
+$('start').onclick=start;$('restart').onclick=start;
+addEventListener('keydown',e=>{keys[e.key]=true;if([' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault();if(e.code==='Space'&&!e.repeat)dash()});
+addEventListener('keyup',e=>keys[e.key]=false);
+function point(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+canvas.addEventListener('pointermove',e=>{const p=point(e);pointer.x=p.x;pointer.y=p.y;if(e.pointerType==='mouse')pointer.down=e.buttons===1});
+canvas.addEventListener('pointerdown',e=>{const p=point(e);pointer.x=p.x;pointer.y=p.y;if(e.pointerType==='mouse'){pointer.down=true}else{if(p.x<W*.48){joy={originX:p.x,originY:p.y,dx:0,dy:0,id:e.pointerId}}else fireTouch=true}canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointerup',e=>{pointer.down=false;if(joy&&joy.id===e.pointerId)joy=null;if(e.pointerType!=='mouse')fireTouch=false});
+canvas.addEventListener('pointercancel',()=>{joy=null;fireTouch=false;pointer.down=false});
+canvas.addEventListener('pointermove',e=>{if(joy&&joy.id===e.pointerId){const p=point(e),dx=p.x-joy.originX,dy=p.y-joy.originY,m=Math.hypot(dx,dy)||1;joy.dx=dx/Math.max(34,m);joy.dy=dy/Math.max(34,m)}});
+$('dashBtn').addEventListener('pointerdown',e=>{e.preventDefault();dash()});
+reset();draw();
+})();
+</script></body></html>
