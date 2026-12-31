@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SnakeRush｜霓虹貪食蛇</title><link rel="stylesheet" href="./style.css">
+<script src="./config.js"></script><script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+</head>
+<body>
+<main id="app" class="page">
+<header class="topbar"><a class="brand" href="./"><span class="brand-mark">S</span>Snake<span class="accent">Rush</span></a><span class="mode-pill">{{ demoMode?'展示模式，資料不會保存':'排行榜已連線' }}</span></header>
+<section class="hero"><div class="eyebrow">ARCADE · CLASSIC REIMAGINED</div><h1>準備好<span class="accent">變長</span>了嗎？</h1><p>吃下能量點、持續成長，挑戰你的最高分。</p></section>
+<section class="game-layout">
+<div class="game-panel">
+<div class="game-heading"><div><div class="small-label">CURRENT SCORE</div><div class="score-number">{{score.toString().padStart(4,'0')}}</div></div><div class="game-state">{{stateText}}</div></div>
+<div class="canvas-wrap"><canvas ref="board" width="600" height="600" aria-label="貪食蛇遊戲畫面"></canvas><div v-if="state!=='playing'" class="overlay"><div class="overlay-card"><h2>{{state==='over'?'遊戲結束':'開始你的挑戰'}}</h2><p>{{state==='over'?'本次得分 '+score:'使用方向鍵或 WASD 移動'}}</p><button class="primary-btn" @click="startGame">{{state==='over'?'再玩一次':'開始遊戲'}}</button></div></div></div>
+<div class="game-controls"><div class="control-hint">方向鍵 或 WASD 移動</div><button class="quiet-btn" @click="togglePause" :disabled="state==='ready'||state==='over'">{{state==='paused'?'繼續':'暫停'}}</button></div>
+<div class="mobile-pad"><button @click="setDirection('up')">↑</button><div><button @click="setDirection('left')">←</button><button @click="setDirection('down')">↓</button><button @click="setDirection('right')">→</button></div></div>
+</div>
+<aside class="side-column">
+<section class="side-card player-card"><div class="card-title">本次挑戰</div><label for="nickname">玩家暱稱</label><input id="nickname" v-model.trim="nickname" maxlength="20" placeholder="輸入你的暱稱"><div class="stat-row"><span>本次分數</span><strong>{{score}}</strong></div><div class="stat-row"><span>蛇身長度</span><strong>{{snake.length}}</strong></div><p class="helper">遊戲結束後以此暱稱送出成績。</p><button v-if="state==='over'&&nickname.trim()&&!scoreSubmitted" class="submit-btn" @click="submitScore">送出本次成績</button><p v-if="message" class="message" :class="{error:messageType==='error'}">{{message}}</p></section>
+<section class="side-card"><div class="leader-heading"><div><div class="card-title">排行榜</div><div class="leader-subtitle">TOP 10 · ALL PLAYERS</div></div><span>🏆</span></div><div v-if="loading" class="empty-state">載入中…</div><div v-else-if="!scores.length" class="empty-state">目前還沒有成績</div><ol v-else class="leader-list"><li v-for="(item,i) in scores" :key="item.id||i"><span class="rank">{{String(i+1).padStart(2,'0')}}</span><span class="leader-name">{{item.nickname}}</span><strong>{{item.score}}</strong></li></ol><button class="refresh-btn" @click="loadScores">↻ 更新排行榜</button></section>
+</aside></section><footer>SnakeRush · 一口一口，刷新紀錄。</footer></main>
+<script>
+const {createApp,nextTick}=Vue;
+createApp({
+data(){return{canvas:null,ctx:null,timer:null,grid:24,cell:25,snake:[],food:{x:12,y:12},direction:{x:1,y:0},nextDirection:{x:1,y:0},score:0,state:'ready',nickname:'',scoreSubmitted:false,scores:[],loading:false,message:'',messageType:'',demoMode:!(window.SNAKERUSH_CONFIG&&window.SNAKERUSH_CONFIG.API_BASE_URL),demoScores:[{id:'d1',nickname:'NeonFox',score:180},{id:'d2',nickname:'PixelCat',score:145},{id:'d3',nickname:'小蛇王',score:120},{id:'d4',nickname:'Dash',score:95},{id:'d5',nickname:'Mochi',score:80}]}},
+computed:{stateText(){return({ready:'READY',playing:'PLAYING',paused:'PAUSED',over:'GAME OVER'})[this.state]},apiBase(){return(window.SNAKERUSH_CONFIG?.API_BASE_URL||'').trim().replace(/\/+$/,'')}},
+async mounted(){await nextTick();this.canvas=this.$refs.board;this.ctx=this.canvas.getContext('2d');this.resetBoard();this.draw();window.addEventListener('keydown',this.onKeyDown);this.loadScores()},
+beforeUnmount(){clearInterval(this.timer);window.removeEventListener('keydown',this.onKeyDown)},
+methods:{
+resetBoard(){this.snake=[{x:8,y:12},{x:7,y:12},{x:6,y:12}];this.direction={x:1,y:0};this.nextDirection={x:1,y:0};this.score=0;this.scoreSubmitted=false;this.placeFood();this.draw()},
+placeFood(){let p;do{p={x:Math.floor(Math.random()*this.grid),y:Math.floor(Math.random()*this.grid)}}while(this.snake.some(s=>s.x===p.x&&s.y===p.y));this.food=p},
+startGame(){if(this.state==='playing')return;this.resetBoard();this.message='';this.state='playing';clearInterval(this.timer);this.timer=setInterval(this.tick,105)},
+togglePause(){if(this.state==='playing'){clearInterval(this.timer);this.state='paused'}else if(this.state==='paused'){this.state='playing';this.timer=setInterval(this.tick,105)}},
+setDirection(k){const m={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}},n=m[k];if(n&&(n.x!==-this.direction.x||n.y!==-this.direction.y))this.nextDirection=n},
+onKeyDown(e){const k=e.key.toLowerCase(),m={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'};if(m[k]){e.preventDefault();this.setDirection(m[k])}else if(k===' '&&(this.state==='playing'||this.state==='paused')){e.preventDefault();this.togglePause()}},
+tick(){this.direction=this.nextDirection;const h={x:this.snake[0].x+this.direction.x,y:this.snake[0].y+this.direction.y},eat=h.x===this.food.x&&h.y===this.food.y,body=eat?this.snake:this.snake.slice(0,-1);if(h.x<0||h.x>=this.grid||h.y<0||h.y>=this.grid||body.some(p=>p.x===h.x&&p.y===h.y)){this.endGame();return}this.snake.unshift(h);if(eat){this.score+=10;this.placeFood()}else this.snake.pop();this.draw()},
+endGame(){clearInterval(this.timer);this.state='over';this.draw();if(this.nickname.trim())this.submitScore()},
+draw(){if(!this.ctx)return;const c=this.ctx,s=this.cell;c.clearRect(0,0,600,600);c.fillStyle='#081522';c.fillRect(0,0,600,600);c.strokeStyle='rgba(103,145,170,.09)';for(let i=0;i<=this.grid;i++){c.beginPath();c.moveTo(i*s,0);c.lineTo(i*s,600);c.stroke();c.beginPath();c.moveTo(0,i*s);c.lineTo(600,i*s);c.stroke()}c.shadowColor='#ffcf5a';c.shadowBlur=18;c.fillStyle='#ffcf5a';c.beginPath();c.arc((this.food.x+.5)*s,(this.food.y+.5)*s,s*.28,0,Math.PI*2);c.fill();this.snake.forEach((p,i)=>{const n=i===0?2:3;c.fillStyle=i===0?'#9bffda':'rgba(39,220,164,.8)';c.shadowColor='#2ce0a6';c.shadowBlur=i===0?16:7;c.beginPath();c.roundRect(p.x*s+n,p.y*s+n,s-n*2,s-n*2,i===0?8:6);c.fill()});c.shadowBlur=0},
+async loadScores(){this.loading=true;try{if(this.demoMode)this.scores=[...this.demoScores].sort((a,b)=>b.score-a.score).slice(0,10);else{const r=await fetch(this.apiBase+'/api/scores?limit=10');if(!r.ok)throw Error('排行榜讀取失敗');this.scores=await r.json()}}catch(e){this.message='無法連線排行榜，請檢查 API 網址。';this.messageType='error'}finally{this.loading=false}},
+async submitScore(){if(this.scoreSubmitted)return;if(!this.nickname.trim()){this.message='請先輸入暱稱；本次分數尚未送出。';this.messageType='error';return}if(this.demoMode){this.message='展示模式，資料不會保存。';this.scoreSubmitted=true;return}try{const r=await fetch(this.apiBase+'/api/scores',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nickname:this.nickname.trim(),score:this.score})});const data=await r.json().catch(()=>null);if(!r.ok)throw Error(data?.message||'成績送出失敗');this.message='成績已送出！';this.scoreSubmitted=true;await this.loadScores()}catch(e){this.message=e.message||'成績送出失敗';this.messageType='error'}}
+}
+}).mount('#app');
+</script></body></html>
