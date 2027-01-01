@@ -16,4 +16,4 @@
 
 ## 備份
 
-`media/` 保留原始影片與封面，網頁目前沒有使用。
+影片只存放在 Google Drive；舊版影片檔可從 Git 歷史（commit `afd286c`）取回。`media/poster.jpg` 是封面圖，網頁目前沒有使用。
