@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090e1d">
+  <title>Lumen Currents — Video Studio</title>
+  <link rel="stylesheet" href="player.css">
+  <script src="player.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><span class="mark" aria-hidden="true">◉</span> Motion Studies <span class="edition"> / 01</span></header>
+    <section aria-labelledby="title">
+      <p class="eyebrow">ORIGINAL VISUAL STUDY · 001</p>
+      <h1 id="title">Lumen Currents</h1>
+      <p class="intro">流光在環形軌道上交織，形成持續變化的光帶與星塵。</p>
+      <div class="player" id="player">
+        <video id="video" controls playsinline preload="metadata" aria-label="Lumen Currents 原創動態視覺動畫">
+          <source src="lumen-currents.mp4" type="video/mp4">
+          您的瀏覽器不支援 HTML5 影片。
+        </video>
+        <div class="controls" id="controls" hidden>
+          <input id="seek" type="range" min="0" max="1000" value="0" aria-label="播放進度">
+          <div class="row">
+            <button id="play" type="button" aria-label="播放">播放</button>
+            <span id="time" class="time">0:00 / 0:00</span>
+            <span class="spacer"></span>
+            <button id="mute" type="button" aria-label="靜音">靜音</button>
+            <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="音量">
+            <button id="fullscreen" type="button">全螢幕</button>
+          </div>
+        </div>
+      </div>
+      <p id="status" role="status" class="status">準備播放</p>
+      <footer><span>1280 × 720</span><span>24 fps</span><span>26 秒</span><span>H.264 / AAC</span></footer>
+    </section>
+  </main>
+</body>
+</html>
