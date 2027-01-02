@@ -28,4 +28,7 @@ footer span{border:1px solid #304358;border-radius:20px;padding:5px 11px;color:#
 .player:fullscreen{display:flex;flex-direction:column;justify-content:center;border:0;border-radius:0;background:#000}
 .player:fullscreen video{min-height:0;flex:1;object-fit:contain}
 .player:fullscreen .controls{flex:none}
+.player.expanded{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;justify-content:center;border:0;border-radius:0;background:#000}
+.player.expanded video{min-height:0;flex:1;object-fit:contain}
+.player.expanded .controls{flex:none}
 @media(max-width:540px){main{width:96%;padding-top:20px}section{margin-top:30px}.row{gap:6px}button{padding:7px 8px}#volume{width:58px}.controls{padding:8px}}

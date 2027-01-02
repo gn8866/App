@@ -37,15 +37,23 @@
     } else { previousVolume = video.volume; video.muted = true; }
     update();
   });
-  if (!document.fullscreenEnabled || !player.requestFullscreen) fullscreen.hidden = true;
+  const setExpanded = expanded => {
+    player.classList.toggle('expanded', expanded);
+    fullscreen.textContent = expanded ? '離開全螢幕' : '全螢幕';
+  };
   fullscreen.addEventListener('click', async () => {
+    if (player.classList.contains('expanded')) { setExpanded(false); return; }
+    if (document.fullscreenElement) { await document.exitFullscreen(); return; }
     try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await player.requestFullscreen();
-    } catch { status.textContent = '瀏覽器未允許全螢幕。'; }
+      if (!document.fullscreenEnabled || !player.requestFullscreen) throw new Error('Unavailable');
+      await player.requestFullscreen();
+    } catch { setExpanded(true); }
   });
   document.addEventListener('fullscreenchange', () => {
     fullscreen.textContent = document.fullscreenElement ? '離開全螢幕' : '全螢幕';
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && player.classList.contains('expanded')) setExpanded(false);
   });
   for (const event of ['loadedmetadata','timeupdate','volumechange','play','pause','ended']) video.addEventListener(event, update);
   video.addEventListener('playing', () => { status.textContent = '播放中'; });
